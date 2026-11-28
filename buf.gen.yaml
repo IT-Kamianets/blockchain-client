@@ -1,0 +1,15 @@
+# Generates src/generated from the protobuf files of the framework modules.
+# npm run proto-gen (needs buf on the PATH).
+version: v2
+plugins:
+  - local: node_modules/.bin/protoc-gen-ts_proto
+    out: src/generated
+    include_imports: true
+    opt:
+      - esModuleInterop=true
+      - forceLong=bigint
+      - useDate=false
+      - importSuffix=.js
+      - outputServices=generic-definitions
+      - outputClientImpl=true
+      - useExactTypes=false
