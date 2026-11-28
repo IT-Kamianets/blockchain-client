@@ -24,10 +24,16 @@ export interface Params {
    * every account may.
    */
   allowedCreators: string[];
+  /**
+   * creator_role, when set, is a role of the identity module that an
+   * account must hold to create denoms. It needs blockchain-identity in the
+   * app. Both this and allowed_creators must allow the creator.
+   */
+  creatorRole: string;
 }
 
 function createBaseParams(): Params {
-  return { creationFee: [], allowedCreators: [] };
+  return { creationFee: [], allowedCreators: [], creatorRole: "" };
 }
 
 export const Params: MessageFns<Params> = {
@@ -37,6 +43,9 @@ export const Params: MessageFns<Params> = {
     }
     for (const v of message.allowedCreators) {
       writer.uint32(18).string(v!);
+    }
+    if (message.creatorRole !== "") {
+      writer.uint32(26).string(message.creatorRole);
     }
     return writer;
   },
@@ -70,6 +79,14 @@ export const Params: MessageFns<Params> = {
             message.allowedCreators.push(reader.string());
             continue;
           }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.creatorRole = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -94,6 +111,11 @@ export const Params: MessageFns<Params> = {
         : globalThis.Array.isArray(object?.allowed_creators)
         ? object.allowed_creators.map((e: any) => globalThis.String(e))
         : [],
+      creatorRole: isSet(object.creatorRole)
+        ? globalThis.String(object.creatorRole)
+        : isSet(object.creator_role)
+        ? globalThis.String(object.creator_role)
+        : "",
     };
   },
 
@@ -105,6 +127,9 @@ export const Params: MessageFns<Params> = {
     if (message.allowedCreators?.length) {
       obj.allowedCreators = message.allowedCreators;
     }
+    if (message.creatorRole !== "") {
+      obj.creatorRole = message.creatorRole;
+    }
     return obj;
   },
 
@@ -115,6 +140,7 @@ export const Params: MessageFns<Params> = {
     const message = createBaseParams();
     message.creationFee = object.creationFee?.map((e) => Coin.fromPartial(e)) || [];
     message.allowedCreators = object.allowedCreators?.map((e) => e) || [];
+    message.creatorRole = object.creatorRole ?? "";
     return message;
   },
 };
@@ -126,6 +152,10 @@ export type DeepPartial<T> = T extends bigint ? string | number | bigint
   : T extends ReadonlyArray<infer U> ? ReadonlyArray<DeepPartial<U>>
   : T extends {} ? { [K in keyof T]?: DeepPartial<T[K]> }
   : Partial<T>;
+
+function isSet(value: any): boolean {
+  return value !== null && value !== undefined;
+}
 
 export interface MessageFns<T> {
   encode(message: T, writer?: BinaryWriter): BinaryWriter;

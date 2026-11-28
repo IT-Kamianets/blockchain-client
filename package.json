@@ -1,6 +1,6 @@
 {
   "name": "@itkamianets/blockchain-client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript client for chains of the IT Kamianets Chain Framework: queries, signing, token helpers, display amounts and wallet chain info, on CosmJS.",
   "license": "MIT",
   "type": "module",
@@ -38,7 +38,7 @@
     "provenance": true
   },
   "scripts": {
-    "proto-gen": "buf generate --template buf.gen.yaml \"https://github.com/IT-Kamianets/blockchain-token.git#tag=v0.1.1,subdir=proto\"",
+    "proto-gen": "buf generate --template buf.gen.yaml \"https://github.com/IT-Kamianets/blockchain-token.git#tag=v0.2.0,subdir=proto\"",
     "build": "rm -rf dist && tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.js",
     "prepublishOnly": "npm test"

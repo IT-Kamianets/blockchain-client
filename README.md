@@ -8,7 +8,7 @@ signing; this package adds what is specific to framework chains:
 - chain info read from the chain's own `chain.yaml`, and the chain info wallets such as Keplr accept;
 - balances with amounts in display units, from the bank metadata;
 - helpers for the [token module](https://github.com/IT-Kamianets/blockchain-token): create, mint, burn, metadata, hand over and renounce control, queries;
-- generated types of the framework modules, versioned with them (blockchain-token v0.1.1).
+- generated types of the framework modules, versioned with them (blockchain-token v0.2.0).
 
 ESM, typed, for Node.js and browsers.
 
