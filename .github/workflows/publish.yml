@@ -24,8 +24,8 @@ jobs:
       - name: version matches the tag
         run: test "v$(node -p "require(\"./package.json\").version")" = "$GITHUB_REF_NAME"
       - name: publish
-        if: env.NODE_AUTH_TOKEN != ""
+        if: env.NODE_AUTH_TOKEN != ''
         run: npm publish --provenance --access public
       - name: no token
-        if: env.NODE_AUTH_TOKEN == ""
+        if: env.NODE_AUTH_TOKEN == ''
         run: echo "::warning::NPM_TOKEN secret is not set, the package was not published"
