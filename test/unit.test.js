@@ -86,9 +86,12 @@ test('walletChainInfo gives a wallet everything it needs', () => {
 	assert.throws(() => walletChainInfo(chainInfoFromSpec(yaml)), /rpc and rest/);
 });
 
-test('the registry encodes and decodes every token message', () => {
+test('the registry encodes and decodes every framework message', () => {
 	const registry = createRegistry();
-	assert.equal(frameworkTypes.length, 6);
+	assert.equal(frameworkTypes.length, 6 + 8 + 5);
+	for (const [typeUrl] of frameworkTypes) {
+		assert.ok(registry.lookupType(typeUrl), typeUrl);
+	}
 	const msg = {
 		typeUrl: '/itkamianets.token.v1.MsgMint',
 		value: tokenTypes.MsgMint.fromPartial({ admin: 'demo1admin', amount: { denom: 'factory/demo1admin/points', amount: '42' }, recipient: 'demo1bob' }),

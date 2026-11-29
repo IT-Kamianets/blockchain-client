@@ -1,3 +1,4 @@
+import { Secp256k1HdWallet } from '@cosmjs/amino';
 import { DirectSecp256k1HdWallet, Registry, type GeneratedType, type OfflineSigner } from '@cosmjs/proto-signing';
 import {
 	GasPrice,
@@ -13,10 +14,15 @@ import {
 	type StdFee,
 } from '@cosmjs/stargate';
 import { Comet38Client } from '@cosmjs/tendermint-rpc';
+import { createAminoTypes } from './amino.js';
 import { toDisplay, type UnitInfo } from './amounts.js';
 import type { ChainInfo } from './chain.js';
+import { IdentityModule } from './identity.js';
+import { RewardsModule } from './rewards.js';
 import { TokenModule } from './token.js';
 import * as tx from './generated/itkamianets/token/v1/tx.js';
+import * as identityTx from './generated/itkamianets/identity/v1/tx.js';
+import * as rewardsTx from './generated/itkamianets/rewards/v1/tx.js';
 
 /** Type URLs and generated types of the framework module messages. */
 export const frameworkTypes: ReadonlyArray<[string, GeneratedType]> = [
@@ -26,7 +32,24 @@ export const frameworkTypes: ReadonlyArray<[string, GeneratedType]> = [
 	['/itkamianets.token.v1.MsgBurn', tx.MsgBurn],
 	['/itkamianets.token.v1.MsgChangeAdmin', tx.MsgChangeAdmin],
 	['/itkamianets.token.v1.MsgSetDenomMetadata', tx.MsgSetDenomMetadata],
+
+	['/itkamianets.identity.v1.MsgUpdateParams', identityTx.MsgUpdateParams],
+	['/itkamianets.identity.v1.MsgSetRole', identityTx.MsgSetRole],
+	['/itkamianets.identity.v1.MsgDeleteRole', identityTx.MsgDeleteRole],
+	['/itkamianets.identity.v1.MsgGrantRole', identityTx.MsgGrantRole],
+	['/itkamianets.identity.v1.MsgRevokeRole', identityTx.MsgRevokeRole],
+	['/itkamianets.identity.v1.MsgRenounceRole', identityTx.MsgRenounceRole],
+	['/itkamianets.identity.v1.MsgSetProfile', identityTx.MsgSetProfile],
+	['/itkamianets.identity.v1.MsgDeleteProfile', identityTx.MsgDeleteProfile],
+
+	['/itkamianets.rewards.v1.MsgUpdateParams', rewardsTx.MsgUpdateParams],
+	['/itkamianets.rewards.v1.MsgCreateProgram', rewardsTx.MsgCreateProgram],
+	['/itkamianets.rewards.v1.MsgFundProgram', rewardsTx.MsgFundProgram],
+	['/itkamianets.rewards.v1.MsgReportWeights', rewardsTx.MsgReportWeights],
+	['/itkamianets.rewards.v1.MsgCancelProgram', rewardsTx.MsgCancelProgram],
 ];
+
+const DEFAULT_GAS_ADJUSTMENT = 1.6;
 
 /** A registry with the Cosmos SDK messages and the framework messages. */
 export function createRegistry(): Registry {
@@ -50,6 +73,11 @@ export interface ChainClientOptions {
 	chain: ChainInfo;
 	/** A wallet or a CosmJS signer. Without one only queries work. */
 	signer?: OfflineSigner;
+	/**
+	 * Gas limit over the simulated gas when the fee is estimated. Default 1.6:
+	 * deletions on framework chains can use about 1.4 times the simulation.
+	 */
+	gasAdjustment?: number;
 }
 
 /** Result of a transaction sent by the client. */
@@ -68,6 +96,10 @@ export interface TxResult {
 export class ChainClient {
 	/** The token module: queries and, with a signer, transactions. */
 	readonly token: TokenModule;
+	/** The identity module: roles, grants and profiles. */
+	readonly identity: IdentityModule;
+	/** The rewards module: programs, funding and weights. */
+	readonly rewards: RewardsModule;
 	private readonly metadataCache = new Map<string, UnitInfo | null>();
 
 	/** @internal Use createChainClient. */
@@ -78,8 +110,11 @@ export class ChainClient {
 		readonly rpcClient: ProtobufRpcClient,
 		readonly signing?: SigningStargateClient,
 		readonly sender?: string,
+		readonly gasAdjustment = DEFAULT_GAS_ADJUSTMENT,
 	) {
 		this.token = new TokenModule(this);
+		this.identity = new IdentityModule(this);
+		this.rewards = new RewardsModule(this);
 	}
 
 	/** True when a signer was given, so transactions can be sent. */
@@ -139,15 +174,16 @@ export class ChainClient {
 	/** Sends coins with the bank module. */
 	async send(to: string, coins: { denom: string; amount: string }[], memo = ''): Promise<TxResult> {
 		const signing = this.requireSigner();
-		const res = await signing.sendTokens(this.sender!, to, coins, 'auto', memo);
+		const res = await signing.sendTokens(this.sender!, to, coins, this.gasAdjustment, memo);
 		return this.check(res);
 	}
 
 	/**
 	 * Signs and broadcasts messages from the signer's account. The fee is
-	 * estimated from a simulation and the chain's gas price.
+	 * estimated from a simulation (times gasAdjustment) and the chain's gas
+	 * price, unless a fee or another multiplier is given.
 	 */
-	async signAndBroadcast(messages: { typeUrl: string; value: unknown }[], memo = '', fee: StdFee | 'auto' = 'auto'): Promise<TxResult> {
+	async signAndBroadcast(messages: { typeUrl: string; value: unknown }[], memo = '', fee: StdFee | 'auto' | number = this.gasAdjustment): Promise<TxResult> {
 		const signing = this.requireSigner();
 		const res = await signing.signAndBroadcast(this.sender!, messages, fee, memo);
 		return this.check(res);
@@ -221,10 +257,11 @@ export async function createChainClient(options: ChainClientOptions): Promise<Ch
 		}
 		signing = await SigningStargateClient.connectWithSigner(rpc, options.signer, {
 			registry: createRegistry(),
+			aminoTypes: createAminoTypes(),
 			gasPrice: GasPrice.fromString(`${options.chain.gasPrice ?? '0'}${options.chain.coin.base}`),
 		});
 	}
-	return new ChainClient(options.chain, stargate, query, rpcClient, signing, sender);
+	return new ChainClient(options.chain, stargate, query, rpcClient, signing, sender, options.gasAdjustment);
 }
 
 /**
@@ -233,4 +270,13 @@ export async function createChainClient(options: ChainClientOptions): Promise<Ch
  */
 export function signerFromMnemonic(mnemonic: string, chain: ChainInfo): Promise<DirectSecp256k1HdWallet> {
 	return DirectSecp256k1HdWallet.fromMnemonic(mnemonic, { prefix: chain.prefix });
+}
+
+/**
+ * Like signerFromMnemonic, but the signer only signs Amino JSON
+ * (SIGN_MODE_LEGACY_AMINO_JSON), the way a Ledger does. For tests and for
+ * services that must sign that way.
+ */
+export function aminoSignerFromMnemonic(mnemonic: string, chain: ChainInfo): Promise<Secp256k1HdWallet> {
+	return Secp256k1HdWallet.fromMnemonic(mnemonic, { prefix: chain.prefix });
 }
