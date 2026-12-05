@@ -40,6 +40,7 @@
   "scripts": {
     "proto-gen": "buf generate --template buf.gen.yaml \"https://github.com/IT-Kamianets/blockchain-token.git#tag=v0.2.0,subdir=proto\" && buf generate --template buf.gen.yaml \"https://github.com/IT-Kamianets/blockchain-identity.git#tag=v0.1.0,subdir=proto\" && buf generate --template buf.gen.yaml \"https://github.com/IT-Kamianets/blockchain-rewards.git#branch=master,subdir=proto\"",
     "build": "rm -rf dist && tsc -p tsconfig.json",
+    "prepare": "npm run build",
     "test": "npm run build && node --test test/*.test.js",
     "prepublishOnly": "npm test",
     "lint": "tsc -p tsconfig.json --noEmit",
